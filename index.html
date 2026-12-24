@@ -69,13 +69,16 @@ progress{display:block}
 #lyrics::after{content:"";display:block;height:45vh}
 .cover header{overflow:hidden}
 .cover header img{flex:1 1 0;height:0;min-height:0;width:100%;object-fit:contain;border-radius:0;box-shadow:none;margin-bottom:12px}
+.full #player,.full footer,.full #open{display:none}
+.full .line{filter:none}
+.full #lyrics::before{height:4vh}
 [hidden]{display:none!important}
 </style>
 </head>
 <body>
 <div id="bg"></div>
 <main>
-<header><img id="art" alt="" hidden><div><h1 id="title">Versa</h1><p id="artist">Live lyrics for Spotify</p></div><a id="open" target="_blank" rel="noopener" hidden>Open in Spotify</a></header>
+<header><img id="art" alt="" hidden><div><h1 id="title">Versa</h1><p id="artist">Live lyrics for Spotify</p></div><a id="open" target="_blank" rel="noopener" hidden>Open in Spotify</a><button id="full" aria-label="Full screen lyrics">⤢</button></header>
 <section id="lyrics"></section>
 <section id="panel" hidden></section>
 <div id="player" hidden>
@@ -185,6 +188,12 @@ function tap(i,p){
 }
 function endPick(){picking=false;picked.clear();$('lyrics').classList.remove('picking');document.querySelectorAll('.sel').forEach(e=>e.classList.remove('sel'));$('share').textContent='Share lyrics';$('share').disabled=false;$('cancel').hidden=true}
 $('cancel').onclick=endPick;
+function setFull(on){
+  if(on){closePanel();endPick();setView(false)}
+  document.querySelector('main').classList.toggle('full',on);
+  $('full').textContent=on?'✕':'⤢';store.set('full',on?'1':'');active=-1;
+}
+$('full').onclick=()=>setFull(!document.querySelector('main').classList.contains('full'));
 $('copy').onclick=()=>{
   if(!picked.size)return;
   // write() must start inside the tap, so the image is passed as a promise
@@ -192,7 +201,7 @@ $('copy').onclick=()=>{
     .then(()=>{$('copy').textContent='Copied';setTimeout(()=>{$('copy').textContent='Copy see-through card';endPick()},1200)})
     .catch(()=>{$('copy').textContent='Copy failed'});
 };
-function setView(cover){document.querySelector('main').classList.toggle('cover',cover);$('view').classList.toggle('sel',!cover);store.set('view',cover?'cover':'')}
+function setView(cover){if(cover){document.querySelector('main').classList.remove('full');$('full').textContent='⤢';store.set('full','')}document.querySelector('main').classList.toggle('cover',cover);$('view').classList.toggle('sel',!cover);store.set('view',cover?'cover':'')}
 $('view').onclick=()=>{const open=!$('panel').hidden;closePanel();setView(open?false:!document.querySelector('main').classList.contains('cover'));active=-1};
 setView(store.get('view')==='cover');
 $('play').onclick=()=>api(playing?'/pause':'/play','PUT').then(r=>{if(r.ok){if(playing)pos+=performance.now()-stamp;playing=!playing;stamp=performance.now()}});
@@ -304,6 +313,7 @@ function tick(){
 }
 
 navigator.storage?.persist?.().catch(()=>{});
+if(store.get('full'))setFull(true);
 (async()=>{
   const code=new URLSearchParams(location.search).get('code');
   if(code){history.replaceState(null,'',redirect);await token({grant_type:'authorization_code',code,redirect_uri:redirect,code_verifier:store.get('verifier')}).catch(()=>{})}
