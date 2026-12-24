@@ -64,6 +64,11 @@ progress{display:block}
 #panel button{display:block;width:100%;text-align:left;margin-bottom:8px;border-radius:12px}
 .paneled #lyrics,.paneled header{display:none}
 .picking~#player{display:none}
+#lyrics{flex:1 1 0;padding:0}
+#lyrics::before{content:"";display:block;height:16vh}
+#lyrics::after{content:"";display:block;height:45vh}
+.cover header{overflow:hidden}
+.cover header img{flex:1 1 0;height:0;min-height:0;width:100%;object-fit:contain;border-radius:0;box-shadow:none;margin-bottom:12px}
 [hidden]{display:none!important}
 </style>
 </head>
