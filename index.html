@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Versa: live lyrics for Spotify</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800&display=swap');
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{background:#1b1420;color:#fff;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display",Inter,sans-serif;overflow:hidden}
+#bg{position:fixed;inset:-30%;background:#3a2838 center/cover;filter:blur(90px) saturate(1.8) brightness(.55);animation:drift 40s ease-in-out infinite alternate}
+@keyframes drift{to{transform:rotate(12deg) scale(1.15)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+main{position:relative;height:100%;max-width:760px;margin:auto;display:flex;flex-direction:column;padding:calc(16px + env(safe-area-inset-top)) 24px calc(16px + env(safe-area-inset-bottom))}
+header{display:flex;gap:12px;align-items:center}
+header img{width:56px;height:56px;border-radius:8px}
+header div{flex:1;min-width:0}
+h1{font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header p,a{color:#fff9;font-size:15px}
+button{font:700 15px inherit;font-family:inherit;color:#fff;background:#fff2;border:0;border-radius:99px;padding:10px 16px;cursor:pointer}
+#lyrics{flex:1;overflow-y:auto;scrollbar-width:none;padding:30vh 0 50vh;mask-image:linear-gradient(transparent,#000 12%,#000 80%,transparent)}
+.line{font-size:clamp(28px,6vw,44px);font-weight:800;line-height:1.18;letter-spacing:-.02em;padding:14px 0;opacity:.35;filter:blur(2px);transform-origin:left;transform:scale(.96);transition:.45s;cursor:pointer}
+.line.on{opacity:1;filter:none;transform:none}
+#lyrics:hover .line,.picking .line{filter:none}
+.line.sel{opacity:1;background:#fff2;border-radius:12px;padding-inline:12px}
+footer{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;align-items:center}
+.msg{font-size:24px;font-weight:700;line-height:1.35}
+input{width:100%;margin:16px 0;padding:14px;border-radius:12px;border:0;font-size:16px}
+.ctl{min-width:72px;min-height:56px;font-size:22px}
+#share,#cancel{min-height:56px}
+main{height:100dvh}
+header,footer{flex-shrink:0}
+#lyrics{min-height:0}
+.picking .line{opacity:.8;transform:none;font-size:clamp(22px,5.5vw,34px);padding-block:10px;margin-block:4px}
+.picking .line.sel{opacity:1;background:#fff;color:#111}
+.picking~footer .ctl,.picking~footer #view{display:none}
+.picking~footer #share{background:#fff;color:#111}
+progress{display:none;width:100%;height:7px;appearance:none;border:0;border-radius:9px;overflow:hidden;background:#fff3}
+progress::-webkit-progress-bar{background:#fff3}
+progress::-webkit-progress-value{background:#fffc}
+.cover #lyrics{display:none}
+.cover header{flex:1;min-height:0;flex-direction:column;justify-content:center;align-items:flex-start}
+.cover header img{width:min(100%,36dvh);height:auto;aspect-ratio:1;align-self:center;border-radius:14px;box-shadow:0 20px 60px #0007;margin-bottom:20px}
+.cover header div{flex:none;width:100%}
+.cover h1{font-size:24px}
+.cover progress{display:block;margin:8px 0 20px;flex-shrink:0}
+#style{display:none}
+.picking~footer #style{display:block}
+#player{flex-shrink:0}
+progress{display:block}
+.times,.vol,.row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.times{font-size:12px;color:#fff9;margin-top:6px}
+.row{justify-content:space-around;margin:6px 0}
+.ic{background:none;border-radius:50%;min-width:56px;height:56px;padding:6px;display:grid;place-items:center}
+.ic.sel{background:#fffc;color:#333}
+.vol{display:none;color:#fff9}
+.vol input{flex:1;margin:0;padding:0;accent-color:#fff}
+.vol input:disabled{opacity:.4}
+.cover .vol{display:flex}
+#panel{flex:1;min-height:0;overflow-y:auto;padding:16px 0}
+#panel button{display:block;width:100%;text-align:left;margin-bottom:8px;border-radius:12px}
+.paneled #lyrics,.paneled header{display:none}
+.picking~#player{display:none}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div id="bg"></div>
+<main>
+<header><img id="art" alt="" hidden><div><h1 id="title">Versa</h1><p id="artist">Live lyrics for Spotify</p></div><a id="open" target="_blank" rel="noopener" hidden>Open in Spotify</a></header>
+<section id="lyrics"></section>
+<section id="panel" hidden></section>
+<div id="player" hidden>
+<progress id="bar" max="1" value="0" aria-label="Song progress"></progress>
+<div class="times"><span id="now"></span><span id="left"></span></div>
+<div class="row"><button class="ic" id="prev" aria-label="Previous"><svg viewBox="0 0 24 24" width="44" height="44" fill="currentColor" aria-hidden="true"><path d="M12 5v14L2 12zM22 5v14l-10-7z"/></svg></button><button class="ic" id="play" aria-label="Play or pause"></button><button class="ic" id="next" aria-label="Next"><svg viewBox="0 0 24 24" width="44" height="44" fill="currentColor" aria-hidden="true"><path d="M2 5l10 7-10 7zM12 5l10 7-10 7z"/></svg></button></div>
+<div class="vol">🔈&#xFE0E;<input type="range" id="vol" min="0" max="100" aria-label="Volume">🔊&#xFE0E;</div>
+<div class="row"><button class="ic" id="view" aria-label="Lyrics"><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M3 4h18v13H10l-5 4v-4H3z"/></svg></button><button class="ic" id="dev" aria-label="Devices"><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M6 2h12v20H6zm6 2.5a1.8 1.8 0 100 3.6 1.8 1.8 0 000-3.6zm0 6a4.5 4.5 0 100 9 4.5 4.5 0 000-9z"/></svg></button><button class="ic" id="queue" aria-label="Queue"><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M3 5h3v3H3zm5 .5h13v2H8zM3 10.5h3v3H3zm5 .5h13v2H8zM3 16h3v3H3zm5 .5h13v2H8z"/></svg></button></div>
+</div>
+<footer><button id="share" hidden>Share lyrics</button><button id="style"></button><button id="cancel" hidden>Cancel</button></footer>
+
+</main>
+<script>
+// Optional: paste your Client ID here once and you never have to type it again
+const CLIENT_ID='';
+const $=id=>document.getElementById(id);
+const store={get:k=>{try{return localStorage.getItem(k)}catch{return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch{}}};
+const redirect=location.origin+location.pathname;
+let track,lines=[],synced=false,playing=false,pos=0,stamp=0,active=-1,picking=false,picked=new Set();
+
+function message(t){const p=document.createElement('p');p.className='msg';p.textContent=t;$('lyrics').replaceChildren(p)}
+
+function setup(){
+  message('Paste your Spotify app Client ID to connect. Add this exact Redirect URI in the Spotify dashboard: '+redirect);
+  const i=document.createElement('input');i.placeholder='Client ID';i.value=CLIENT_ID||store.get('cid')||'';
+  const b=document.createElement('button');b.textContent='Connect Spotify';
+  b.onclick=async()=>{
+    const cid=i.value.trim();if(!cid)return;store.set('cid',cid);
+    const verifier=[...crypto.getRandomValues(new Uint8Array(48))].map(x=>x.toString(16).padStart(2,'0')).join('');
+    store.set('verifier',verifier);
+    const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier));
+    const challenge=btoa(String.fromCharCode(...new Uint8Array(hash))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,'');
+    location.href='https://accounts.spotify.com/authorize?'+new URLSearchParams({client_id:cid,response_type:'code',redirect_uri:redirect,code_challenge_method:'S256',code_challenge:challenge,scope:'user-read-currently-playing user-read-playback-state user-modify-playback-state'});
+  };
+  $('lyrics').append(i,b);
+}
+
+async function token(params){
+  const r=await fetch('https://accounts.spotify.com/api/token',{method:'POST',body:new URLSearchParams({client_id:store.get('cid'),...params})});
+  if(!r.ok)return false;
+  const d=await r.json();
+  store.set('access',d.access_token);store.set('expires',Date.now()+d.expires_in*1000-60000);
+  if(d.refresh_token)store.set('refresh',d.refresh_token);
+  return true;
+}
+async function api(path,method='GET',body){
+  if(Date.now()>+store.get('expires')&&!await token({grant_type:'refresh_token',refresh_token:store.get('refresh')}))throw new Error('auth');
+  return fetch('https://api.spotify.com/v1/me/player'+path,{method,body,headers:{Authorization:'Bearer '+store.get('access')}});
+}
+
+async function poll(){
+  let wait=3000;
+  try{
+    const r=await api('');
+    if(r.status===429)wait=(+r.headers.get('Retry-After')||10)*1000;
+    else if(r.status===401)store.set('expires',0);
+    else if(r.status===403){message('Spotify refused access. Add your account under User Management in your Spotify app.');return}
+    else if(r.status===204){if(!track)message('Play a song on Spotify and the lyrics appear here.')}
+    else if(r.ok){
+      const d=await r.json();
+      if(d.item&&d.item.type==='track'){
+        setVolume(d.device);
+        playing=d.is_playing;pos=d.progress_ms;stamp=performance.now();
+        if(d.item.id!==track?.id)load(d.item);
+      }
+    }
+  }catch(e){if(e.message==='auth'){setup();return}}
+  setTimeout(poll,wait);
+}
+
+async function load(t){
+  track=t;lines=[];active=-1;endPick();
+  const img=t.album.images[0]?.url||'';
+  $('art').src=img;$('art').hidden=false;$('bg').style.backgroundImage=`url("${img}")`;
+  $('title').textContent=t.name;$('artist').textContent=t.artists.map(a=>a.name).join(', ');
+  $('open').href=t.external_urls.spotify;$('open').hidden=$('player').hidden=false;closePanel();$('share').hidden=true;
+  message('Finding lyrics…');
+  try{
+    const q=new URLSearchParams({track_name:t.name,artist_name:t.artists[0].name,album_name:t.album.name,duration:Math.round(t.duration_ms/1000)});
+    const r=await fetch('https://lrclib.net/api/get?'+q);
+    const d=r.ok?await r.json():null;
+    if(track!==t)return;
+    synced=!!d?.syncedLyrics;
+    const raw=d?.syncedLyrics||d?.plainLyrics;
+    if(!raw){message(d?.instrumental?'Instrumental':'No lyrics found for this song.');return}
+    lines=raw.split('\n').map(s=>{const m=s.match(/^\[(\d+):([\d.]+)\]\s*(.*)/);return m?{t:(+m[1]*60+ +m[2])*1000,text:m[3]||'♪'}:{text:s}}).filter(l=>l.text);
+    $('lyrics').replaceChildren(...lines.map((l,i)=>{
+      const p=document.createElement('p');p.className='line'+(synced?'':' on');p.textContent=l.text;p.dir='auto';
+      p.onclick=()=>tap(i,p);return p;
+    }));
+    $('lyrics').scrollTop=0;$('share').hidden=false;
+  }catch{if(track===t)message('Lyrics service unreachable. Skip the song or reload to retry.')}
+}
+
+function tap(i,p){
+  if(picking){
+    if(picked.has(i))picked.delete(i);else if(picked.size<4)picked.add(i);
+    p.classList.toggle('sel',picked.has(i));
+    $('share').textContent=`Create card (${picked.size}/4)`;$('share').disabled=!picked.size;
+  }else if(synced)api('/seek?position_ms='+Math.round(lines[i].t),'PUT').then(r=>{if(r.ok){pos=lines[i].t;stamp=performance.now()}});
+}
+function endPick(){picking=false;picked.clear();$('lyrics').classList.remove('picking');document.querySelectorAll('.sel').forEach(e=>e.classList.remove('sel'));$('share').textContent='Share lyrics';$('share').disabled=false;$('cancel').hidden=true}
+$('cancel').onclick=endPick;
+function setView(cover){document.querySelector('main').classList.toggle('cover',cover);$('view').classList.toggle('sel',!cover);store.set('view',cover?'cover':'')}
+$('view').onclick=()=>{const open=!$('panel').hidden;closePanel();setView(open?false:!document.querySelector('main').classList.contains('cover'));active=-1};
+setView(store.get('view')==='cover');
+$('play').onclick=()=>api(playing?'/pause':'/play','PUT').then(r=>{if(r.ok){if(playing)pos+=performance.now()-stamp;playing=!playing;stamp=performance.now()}});
+for(const k of ['prev','next'])$(k).onclick=()=>api(k==='prev'?'/previous':'/next','POST');
+// Keep the screen on while the lyrics are open
+const awake=()=>{if(document.visibilityState==='visible')navigator.wakeLock?.request('screen').catch(()=>{})};
+document.addEventListener('visibilitychange',awake);document.addEventListener('click',awake,{once:true});awake();
+$('share').onclick=()=>{
+  if(!picking){picking=true;$('lyrics').classList.add('picking');$('share').textContent='Pick up to 4 lines';$('share').disabled=true;closePanel();setView(false);$('cancel').hidden=false}
+  else if(picked.size)card();
+};
+
+const styles=['Cover background','Transparent card','Text only'];
+let style=+store.get('style')||0;
+$('style').textContent=styles[style];
+$('style').onclick=()=>{style=(style+1)%3;store.set('style',style);$('style').textContent=styles[style]};
+async function card(){
+  const c=document.createElement('canvas'),x=c.getContext('2d'),W=1080,H=1920,font='-apple-system,Inter,sans-serif';
+  c.width=W;c.height=H;
+  const img=new Image();img.crossOrigin='anonymous';img.src=$('art').src;
+  try{await img.decode()}catch{return}
+  const tiny=document.createElement('canvas');tiny.width=tiny.height=6;tiny.getContext('2d').drawImage(img,0,0,6,6);
+  if(style===0){x.drawImage(tiny,-420,0,H,H);x.fillStyle='#0007';x.fillRect(0,0,W,H)}
+  x.font='800 62px '+font;
+  const rows=[];
+  [...picked].sort((a,b)=>a-b).forEach(i=>{
+    let row='';
+    for(const ch of lines[i].text.match(/\S+\s*|\s+/g)){
+      if(row&&x.measureText(row+ch).width>780){rows.push(row);row=''}
+      for(const g of ch){if(x.measureText(row+g).width>780){rows.push(row);row=''}row+=g}
+    }
+    rows.push(row);
+  });
+  const shown=rows.slice(0,14),h=shown.length*76+300,y=(H-h)/2;
+  if(style<2){x.fillStyle=style?'#1b1420e6':'#0006';x.beginPath();x.roundRect(90,y,900,h,48);x.fill()}
+  else{x.shadowColor='#000a';x.shadowBlur=16}
+  x.fillStyle='#fff';shown.forEach((r,i)=>x.fillText(r,150,y+110+i*76));
+  const by=y+h-180;
+  x.drawImage(img,150,by,130,130);
+  x.font='700 40px '+font;x.fillText($('title').textContent,310,by+55,620);
+  x.fillStyle='#fffa';x.font='500 36px '+font;x.fillText($('artist').textContent,310,by+105,620);
+  x.font='500 30px '+font;x.fillText('Spotify · shared with Versa',150,y+h+60);
+  c.toBlob(async b=>{
+    const file=new File([b],'lyrics.png',{type:'image/png'});
+    try{
+    const save=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=file.name;a.click()};
+      if(navigator.canShare?.({files:[file]}))await navigator.share({files:[file]}).catch(e=>{if(e.name!=='AbortError')save()});
+      else save();
+      endPick();
+    }catch{}
+  });
+}
+
+const clock=ms=>Math.floor(ms/60000)+':'+String(Math.floor(ms/1000)%60).padStart(2,'0');
+const icons={true:'<svg viewBox="0 0 24 24" width="56" height="56" fill="currentColor"><path d="M5 3h5v18H5zM14 3h5v18h-5z"/></svg>',false:'<svg viewBox="0 0 24 24" width="56" height="56" fill="currentColor"><path d="M6 3l15 9-15 9z"/></svg>'};
+let shown;
+function setVolume(d){const v=$('vol');v.disabled=!d||d.supports_volume===false;if(!v.matches(':active')&&d?.volume_percent!=null)v.value=d.volume_percent}
+$('vol').onchange=()=>api('/volume?volume_percent='+$('vol').value,'PUT');
+$('bar').onclick=e=>{if(!track)return;const t=Math.round(e.offsetX/$('bar').clientWidth*track.duration_ms);api('/seek?position_ms='+t,'PUT').then(r=>{if(r.ok){pos=t;stamp=performance.now()}})};
+function closePanel(){$('panel').hidden=true;document.querySelector('main').classList.remove('paneled');$('dev').classList.remove('sel');$('queue').classList.remove('sel')}
+async function openPanel(id){
+  const was=$(id).classList.contains('sel');closePanel();if(was)return;
+  $(id).classList.add('sel');$('view').classList.remove('sel');document.querySelector('main').classList.add('paneled');document.querySelector('main').classList.remove('cover');
+  const box=$('panel');box.hidden=false;box.textContent='Loading…';
+  try{
+    const r=await api(id==='dev'?'/devices':'/queue');if(!r.ok)throw 0;
+    const d=await r.json(),list=id==='dev'?d.devices:d.queue;
+    box.replaceChildren(...list.map(x=>{
+      const b=document.createElement('button');
+      b.textContent=id==='dev'?(x.is_active?'✓ ':'')+x.name:x.name+' · '+(x.artists?.[0]?.name||'');
+      if(id==='dev')b.onclick=()=>api('','PUT',JSON.stringify({device_ids:[x.id]})).then(closePanel);
+      return b;
+    }));
+    if(!list.length)box.textContent=id==='dev'?'No devices found. Open Spotify on one.':'The queue is empty.';
+  }catch{box.textContent='Could not load this. Try again.'}
+}
+$('dev').onclick=()=>openPanel('dev');$('queue').onclick=()=>openPanel('queue');
+function tick(){
+  if(shown!==playing){shown=playing;$('play').innerHTML=icons[playing]}
+  if(track){const t=Math.min(pos+(playing?performance.now()-stamp:0),track.duration_ms);$('now').textContent=clock(t);$('left').textContent='-'+clock(track.duration_ms-t)}
+  if(track)$('bar').value=(pos+(playing?performance.now()-stamp:0))/track.duration_ms;
+  if(synced&&lines.length){
+    const now=pos+(playing?performance.now()-stamp:0);
+    let i=-1;while(i+1<lines.length&&lines[i+1].t<=now)i++;
+    if(i!==active){
+      const els=$('lyrics').children;
+      els[active]?.classList.remove('on');els[i]?.classList.add('on');active=i;
+      if(!picking&&els[i])$('lyrics').scrollTo({top:els[i].offsetTop-$('lyrics').offsetTop-$('lyrics').clientHeight*.25,behavior:'smooth'});
+    }
+  }
+  requestAnimationFrame(tick);
+}
+
+(async()=>{
+  const code=new URLSearchParams(location.search).get('code');
+  if(code){history.replaceState(null,'',redirect);await token({grant_type:'authorization_code',code,redirect_uri:redirect,code_verifier:store.get('verifier')})}
+  if(store.get('refresh')){message('Play a song on Spotify and the lyrics appear here.');poll();tick()}
+  else{setup();tick()}
+})();
+</script>
+</body>
+</html>
