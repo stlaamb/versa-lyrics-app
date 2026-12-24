@@ -231,7 +231,7 @@ async function render(){
     c.width=900;c.height=h; // cropped to the card, so it pastes as a sticker
     const top=h-200;x.font='800 62px '+font;
     x.beginPath();x.roundRect(0,0,900,h,48);x.clip();
-    x.fillStyle='#000a';x.fillRect(0,0,900,top);x.fillStyle='#000c';x.fillRect(0,top,900,200);
+    x.fillStyle='#0006';x.fillRect(0,0,900,top);x.fillStyle='#0008';x.fillRect(0,top,900,200);
     x.fillStyle='#fff';shown.forEach((t,i)=>x.fillText(t,50,110+i*76));
     x.drawImage(img,50,top+35,130,130);
     x.font='700 40px '+font;x.fillText($('title').textContent,210,top+75,640);
