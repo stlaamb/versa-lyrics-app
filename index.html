@@ -85,7 +85,7 @@ progress{display:block}
 <div class="vol">🔈&#xFE0E;<input type="range" id="vol" min="0" max="100" aria-label="Volume">🔊&#xFE0E;</div>
 <div class="row"><button class="ic" id="view" aria-label="Lyrics"><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M3 4h18v13H10l-5 4v-4H3z"/></svg></button><button class="ic" id="dev" aria-label="Devices"><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M6 2h12v20H6zm6 2.5a1.8 1.8 0 100 3.6 1.8 1.8 0 000-3.6zm0 6a4.5 4.5 0 100 9 4.5 4.5 0 000-9z"/></svg></button><button class="ic" id="queue" aria-label="Queue"><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M3 5h3v3H3zm5 .5h13v2H8zM3 10.5h3v3H3zm5 .5h13v2H8zM3 16h3v3H3zm5 .5h13v2H8z"/></svg></button></div>
 </div>
-<footer><button id="share" hidden>Share lyrics</button><button id="style"></button><button id="copy">Copy</button><button id="cancel" hidden>Cancel</button></footer>
+<footer><button id="share" hidden>Share lyrics</button><button id="style"></button><button id="copy">Copy see-through card</button><button id="cancel" hidden>Cancel</button></footer>
 
 </main>
 <script>
@@ -189,7 +189,7 @@ $('copy').onclick=()=>{
   if(!picked.size)return;
   // write() must start inside the tap, so the image is passed as a promise
   navigator.clipboard.write([new ClipboardItem({'image/png':png()})])
-    .then(()=>{$('copy').textContent='Copied';setTimeout(()=>{$('copy').textContent='Copy';endPick()},1200)})
+    .then(()=>{$('copy').textContent='Copied';setTimeout(()=>{$('copy').textContent='Copy see-through card';endPick()},1200)})
     .catch(()=>{$('copy').textContent='Copy failed'});
 };
 function setView(cover){document.querySelector('main').classList.toggle('cover',cover);$('view').classList.toggle('sel',!cover);store.set('view',cover?'cover':'')}
@@ -209,13 +209,13 @@ const styles=['Cover background','See-through sticker','Text only'];
 let style=+(store.get('style')??1);
 $('style').textContent=styles[style];
 $('style').onclick=()=>{style=(style+1)%3;store.set('style',style);$('style').textContent=styles[style]};
-async function render(){
+async function render(kind=style){
   const c=document.createElement('canvas'),x=c.getContext('2d'),W=1080,H=1920,font='-apple-system,Inter,sans-serif';
   c.width=W;c.height=H;
   const img=new Image();img.crossOrigin='anonymous';img.src=$('art').src;
   try{await img.decode()}catch{return null}
   const tiny=document.createElement('canvas');tiny.width=tiny.height=6;tiny.getContext('2d').drawImage(img,0,0,6,6);
-  if(style===0){x.drawImage(tiny,-420,0,H,H);x.fillStyle='#0007';x.fillRect(0,0,W,H)}
+  if(kind===0){x.drawImage(tiny,-420,0,H,H);x.fillStyle='#0007';x.fillRect(0,0,W,H)}
   x.font='800 62px '+font;
   const rows=[];
   [...picked].sort((a,b)=>a-b).forEach(i=>{
@@ -227,7 +227,7 @@ async function render(){
     rows.push(row);
   });
   const shown=rows.slice(0,14),h=shown.length*76+300,y=(H-h)/2;
-  if(style===1){
+  if(kind===1){
     c.width=900;c.height=h; // cropped to the card, so it pastes as a sticker
     const top=h-200;x.font='800 62px '+font;
     x.beginPath();x.roundRect(0,0,900,h,48);x.clip();
@@ -239,7 +239,7 @@ async function render(){
     x.fillStyle='#fff8';x.font='500 30px '+font;x.fillText('Spotify',210,top+163);
     return c;
   }
-  if(style<2){x.fillStyle='#0006';x.beginPath();x.roundRect(90,y,900,h,48);x.fill()}
+  if(kind<2){x.fillStyle='#0006';x.beginPath();x.roundRect(90,y,900,h,48);x.fill()}
   else{x.shadowColor='#000a';x.shadowBlur=16}
   x.fillStyle='#fff';shown.forEach((r,i)=>x.fillText(r,150,y+110+i*76));
   const by=y+h-180;
@@ -249,7 +249,7 @@ async function render(){
   x.font='500 30px '+font;x.fillText('Spotify · shared with Versa',150,y+h+60);
   return c;
 }
-const png=()=>render().then(c=>new Promise((ok,no)=>c?c.toBlob(ok):no()));
+const png=()=>render(1).then(c=>new Promise((ok,no)=>c?c.toBlob(ok):no()));
 async function card(){
   const c=await render();if(!c)return;
   c.toBlob(async b=>{
