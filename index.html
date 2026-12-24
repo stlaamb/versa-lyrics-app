@@ -115,14 +115,20 @@ function setup(){
 
 async function token(params){
   const r=await fetch('https://accounts.spotify.com/api/token',{method:'POST',body:new URLSearchParams({client_id:store.get('cid'),...params})});
-  if(!r.ok)return false;
+  if(!r.ok){
+    const e=await r.json().catch(()=>({}));
+    if(e.error==='invalid_grant'){store.set('refresh','');return false}
+    throw new Error('temporary'); // keep the login and try again later
+  }
   const d=await r.json();
   store.set('access',d.access_token);store.set('expires',Date.now()+d.expires_in*1000-60000);
   if(d.refresh_token)store.set('refresh',d.refresh_token);
   return true;
 }
+let refreshing; // one refresh at a time, because each refresh token may work only once
+const renew=()=>refreshing||=token({grant_type:'refresh_token',refresh_token:store.get('refresh')}).finally(()=>refreshing=null);
 async function api(path,method='GET',body){
-  if(Date.now()>+store.get('expires')&&!await token({grant_type:'refresh_token',refresh_token:store.get('refresh')}))throw new Error('auth');
+  if(Date.now()>+store.get('expires')&&!await renew())throw new Error('auth');
   return fetch('https://api.spotify.com/v1/me/player'+path,{method,body,headers:{Authorization:'Bearer '+store.get('access')}});
 }
 
@@ -297,9 +303,10 @@ function tick(){
   requestAnimationFrame(tick);
 }
 
+navigator.storage?.persist?.().catch(()=>{});
 (async()=>{
   const code=new URLSearchParams(location.search).get('code');
-  if(code){history.replaceState(null,'',redirect);await token({grant_type:'authorization_code',code,redirect_uri:redirect,code_verifier:store.get('verifier')})}
+  if(code){history.replaceState(null,'',redirect);await token({grant_type:'authorization_code',code,redirect_uri:redirect,code_verifier:store.get('verifier')}).catch(()=>{})}
   if(store.get('refresh')){message('Play a song on Spotify and the lyrics appear here.');poll();tick()}
   else{setup();tick()}
 })();
